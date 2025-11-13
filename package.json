@@ -1,0 +1,17 @@
+{
+  "name": "Inva St Chat", 
+  "version": "1.0.0",
+  "description": "Video & voice chat",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": ["video", "voice", "chat", "socket.io", "webrtc"],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.1.0",
+    "socket.io": "^4.8.1"
+  }
+}
+

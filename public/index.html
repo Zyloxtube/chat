@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Invation Studio Private Chat For Developers</title> 
+<script src="/socket.io/socket.io.js"></script>
+<script src="script.js" defer></script>
+<script src="https://unpkg.com/lucide/dist/lucide.min.js"></script>
+<style>
+:root{
+  --bg:#0f1724; --card:#0b1220; --accent:#5eead4; --muted:#9aa4b2; --glass: rgba(255,255,255,0.03);
+}
+*{box-sizing:border-box}
+html,body{height:100%; margin:0; font-family:Inter, system-ui, Arial; background: linear-gradient(180deg,#061024 0%, #071730 60%); color:#e6eef6;}
+.app{display:grid; grid-template-columns:340px 1fr 320px; gap:18px; padding:20px; height:100vh;}
+.panel{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:14px; padding:16px; box-shadow: 0 6px 18px rgba(2,6,23,0.6); overflow:auto;}
+.brand{display:flex; gap:12px; align-items:center; margin-bottom:12px;}
+.logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(90deg,#10b981,#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:700;}
+h1{font-size:16px;margin:0}
+p.small{color:var(--muted); margin:6px 0 12px; font-size:13px}
+
+/* LEFT */
+.left .controls{display:flex; gap:8px; margin-bottom:12px}
+.left input[type="text"]{flex:1;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+.btn{padding:9px 12px;border-radius:10px;border:0;cursor:pointer;background:var(--accent); color:#04201f; font-weight:600;transition:all 0.2s}
+.btn:hover{transform:scale(1.05)}
+.rooms-list{display:flex;flex-direction:column;gap:8px}
+.room-item{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;background:var(--glass);border:1px solid rgba(255,255,255,0.02)}
+.muted{color:var(--muted); font-size:13px}
+
+/* CENTER */
+.center{display:flex;flex-direction:column; gap:12px}
+.stage{height:320px;border-radius:12px;background:#071428;display:flex;gap:12px;padding:12px;align-items:flex-start}
+.video-grid{display:grid;grid-template-columns:repeat(2,1fr); gap:10px; width:100%}
+.video-tile{background:#031423;border-radius:10px;padding:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:140px; position:relative; overflow:hidden;}
+video{width:100%;height:100%;border-radius:8px;background:black;object-fit:cover; transition:all 0.3s ease;}
+.video-placeholder{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center; flex-direction:column; background:#1e40af; transition:all 0.3s ease; z-index:1;}
+.video-placeholder img{border-radius:50%;width:60px;height:60px;margin-bottom:8px; object-fit:cover;}
+.video-placeholder span{color:#fff;font-weight:600;font-size:14px;}
+.control-bar{position:absolute;bottom:8px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center; transition:all 0.3s ease; z-index:2;}
+
+/* Chat */
+.chat-window{flex:1; display:flex; flex-direction:column; border-radius:12px; overflow:hidden}
+.messages{flex:1;padding:12px; overflow:auto; display:flex; flex-direction:column; gap:8px; background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent)}
+.msg{max-width:75%; padding:10px;border-radius:10px;background:rgba(255,255,255,0.03)}
+.msg.me{align-self:flex-end;background:linear-gradient(90deg, rgba(94,234,212,0.12), rgba(94,234,212,0.06)); color:#dffbf4}
+.composer{display:flex; gap:8px; padding:10px; border-top:1px solid rgba(255,255,255,0.02)}
+.composer input{flex:1;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+
+/* RIGHT */
+.participants{display:flex;flex-direction:column;gap:10px}
+.participant{display:flex;gap:10px;align-items:center}
+.avatar{width:44px;height:44px;border-radius:10px;background:linear-gradient(90deg,#6366f1,#a78bfa);display:flex;align-items:center;justify-content:center;font-weight:700}
+
+/* ICON BUTTONS */
+.icon-btn{background:transparent; border:none; cursor:pointer; padding:6px; border-radius:10px; transition:all 0.2s; display:flex; align-items:center; justify-content:center;}
+.icon-btn:hover{transform:scale(1.2);}
+.icon-btn.active svg{stroke:#ff7b7b; animation:pulse 0.3s;}
+@keyframes pulse{0%{transform:scale(1);}50%{transform:scale(0.85);}100%{transform:scale(1);}}
+
+footer{position:fixed;right:20px;bottom:18px;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div class="app">
+<!-- LEFT PANEL -->
+<div class="panel left">
+<div class="brand">
+<div class="logo">R</div>
+<div>
+<h1>Rooms — تجربة</h1>
+<p class="small">واجهة ديناميكية مع فيديو وصورة حساب</p>
+</div>
+</div>
+<div class="controls">
+<input id="roomName" placeholder="اسم الغرفة" />
+<button class="btn" id="createBtn">إنشاء</button>
+</div>
+<div style="display:flex;gap:8px;margin-bottom:12px">
+<input id="joinRoomInput" placeholder="معرف الغرفة للدخول" />
+<button class="btn" id="joinBtn">دخول</button>
+</div>
+<h3 style="margin:8px 0">غرف متاحة</h3>
+<div class="rooms-list" id="roomsList"></div>
+</div>
+
+<!-- CENTER PANEL -->
+<div class="panel center">
+<div class="stage">
+<div class="video-grid">
+  <div class="video-tile">
+    <div style="font-size:13px;color:var(--muted);margin-bottom:8px">فيديوك المحلي</div>
+    <video id="localVideo" autoplay muted playsinline></video>
+    <div class="video-placeholder" id="videoPlaceholder">
+      <img src="https://i.pravatar.cc/150?img=12" alt="Avatar">
+      <span>أنت</span>
+    </div>
+    <div class="control-bar" id="controlBar">
+      <button class="icon-btn" id="micBtn" title="تشغيل/إيقاف المايك">
+        <svg xmlns="http://www.w3.org/2000/svg" class="icon" width="24" height="24" fill="none" stroke="#5eead4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 1v11"></path>
+          <circle cx="12" cy="14" r="7"></circle>
+        </svg>
+      </button>
+      <button class="icon-btn" id="camBtn" title="تشغيل/إيقاف الكاميرا">
+        <svg xmlns="http://www.w3.org/2000/svg" class="icon" width="24" height="24" fill="none" stroke="#5eead4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 7l-7 5 7 5V7z"></path>
+          <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="chat-window">
+<div style="padding:12px;border-bottom:1px solid rgba(255,255,255,0.02);display:flex;justify-content:space-between;align-items:center">
+<div>
+<strong id="currentRoom">غير متصل</strong>
+<div class="muted" id="roomStatus">لم تدخل أي غرفة</div>
+</div>
+</div>
+<div class="messages" id="messages">
+<div style="text-align:center;color:var(--muted);font-size:13px">لا توجد رسائل</div>
+</div>
+<div class="composer">
+<input id="msgInput" placeholder="اكتب رسالة..." />
+<button class="icon-btn" id="sendBtn" title="إرسال">
+<svg xmlns="http://www.w3.org/2000/svg" class="icon" width="24" height="24" fill="none" stroke="#5eead4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="22" y1="2" x2="11" y2="13"></line>
+<polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+</svg>
+</button>
+</div>
+</div>
+</div>
+
+<!-- RIGHT PANEL -->
+<div class="panel right">
+<h3>المشاركون</h3>
+<div class="participants" id="participantsList"></div>
+</div>
+</div>
+
+<footer>واجهة ديناميكية — كاميرا وصورة حساب</footer>
+</body>
+</html>
